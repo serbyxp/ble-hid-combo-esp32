@@ -238,7 +238,19 @@ bool wifi_connect(const char* ssid, const char* pass, int timeout_sec){
     } else {
         esp_wifi_set_mode(WIFI_MODE_STA);
     }
-    esp_wifi_set_config(WIFI_IF_STA, &sta_cfg);
+
+    // Ensure any previous connection attempt is stopped before updating the
+    // configuration. Without this, esp_wifi_set_config() can fail with
+    // ESP_ERR_WIFI_STATE ("sta is connecting, cannot set config"), leaving the
+    // old credentials active and causing seemingly valid connection attempts to
+    // use stale credentials.
+    esp_wifi_disconnect();
+
+    esp_err_t cfg_ret = esp_wifi_set_config(WIFI_IF_STA, &sta_cfg);
+    if (cfg_ret != ESP_OK) {
+        ESP_LOGE(TAG, "wifi_connect: esp_wifi_set_config -> %d", cfg_ret);
+        return false;
+    }
 
     // Clear previous bits then connect and wait for hit or fail
     ESP_LOGI(TAG, "wifi_connect: ssid='%s' timeout=%d", ssid ? ssid : "(null)", timeout_sec);
